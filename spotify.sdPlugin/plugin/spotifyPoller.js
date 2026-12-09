@@ -8,6 +8,7 @@ const PLAYING_MS = 1000;
 const PAUSED_MS = 1500;
 const NO_DEVICE_MS = 2500;
 const ERROR_MS = 3000;
+const REVOKED_MS = 60000;        // authorization revoked: only the user can fix it
 const TRACK_END_SLACK_MS = 150;  // poll this long after the predicted end of the track
 const PREFETCH_BEFORE_END_MS = 20000;
 const COVER_CACHE_MAX = 12;
@@ -19,6 +20,12 @@ function pickImageUrl(item) {
     if (!images.length) return null;
     const bigEnough = images.filter(i => (i.width ?? 0) >= SIZE).sort((a, b) => a.width - b.width);
     return (bigEnough[0] ?? images[0]).url;
+}
+
+// Largest picture, for the Giant Cover action
+function largestImageUrl(item) {
+    const images = (item.album?.images ?? item.images ?? []).filter(i => i?.url);
+    return images.sort((a, b) => (b.width ?? 0) - (a.width ?? 0))[0]?.url ?? null;
 }
 
 function trackKey(item) {
@@ -151,6 +158,11 @@ class SpotifyPoller {
         } catch (err) {
             this.log.error('SpotifyPoller error:', err.message);
             if (err.retryAfterMs) next = Math.max(next, err.retryAfterMs);
+            if (err.authRevoked) {
+                next = REVOKED_MS;
+                this.lastTrackId = null;     // re-emit the track if it ever works again
+                this.lastIsPlaying = null;
+            }
             if (this.onError) this.onError(err);
         } finally {
             this.inflight = false;
@@ -167,6 +179,7 @@ class SpotifyPoller {
             name: item.name,
             artist,
             cover,          // raster for a new track, undefined when only play/pause changed
+            art: largestImageUrl(item),
             isPlaying
         });
     }

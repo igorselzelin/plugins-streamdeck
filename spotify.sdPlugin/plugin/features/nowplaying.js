@@ -8,6 +8,7 @@ const R = require('../raster');
 const { SPOTIFY_CLIENT_ID, SPOTIFY_EXE } = require('../config');
 
 const SPOTIFY_LOGO = path.join(process.cwd(), '../static/spotify.png');
+const RECONNECT_IMAGE = path.join(process.cwd(), '../static/reconnect.png');
 const CREDENTIALS_OK = !SPOTIFY_CLIENT_ID.startsWith('YOUR_');
 
 // ── Animation tuning ────────────────────────────────────────────────────────────
@@ -47,6 +48,9 @@ const frame = R.newRaster();
 const activeContexts = new Set();
 let animToken = { cancelled: false };
 let pressAction = null;       // 'toggle' | 'launch' while the key is held
+let needsReconnect = false;   // Spotify revoked the authorization (see README)
+const watchers = new Set();   // other actions following the player (Giant Cover)
+const notify = () => { for (const fn of watchers) fn(currentTrack, needsReconnect); };
 
 const logoReady = R.decodeToRaster(SPOTIFY_LOGO)
     .then(r => {
@@ -189,7 +193,7 @@ async function release(token, glyph) {
 function ensurePoller() {
     pollerRefCount++;
     if (!poller) {
-        poller = new SpotifyPoller(onStateChange, () => {}, log);
+        poller = new SpotifyPoller(onStateChange, onPollError, log);
         poller.start();
     }
     return poller;
@@ -219,10 +223,23 @@ async function showLogo(token) {
     else for (const ctx of activeContexts) plugin.setImage(ctx, SPOTIFY_LOGO);
 }
 
+// A revoked authorization must not look like "Spotify is closed": say so on the key
+function onPollError(err) {
+    if (!err.authRevoked || needsReconnect) return;
+    needsReconnect = true;
+    cancelAnim();
+    currentTrack = null;
+    pressAction = null;
+    for (const ctx of activeContexts) plugin.setImage(ctx, RECONNECT_IMAGE);
+    notify();
+}
+
 async function onStateChange(track) {
+    needsReconnect = false;
     if (!track) {
         if (currentTrack === null && source === logo) return;
         currentTrack = null;
+        notify();
         await showLogo(cancelAnim());
         return;
     }
@@ -230,7 +247,8 @@ async function onStateChange(track) {
     const isNewTrack = !currentTrack || track.id !== currentTrack.id;
     if (!isNewTrack && track.isPlaying === currentTrack.isPlaying) return;
 
-    currentTrack = { id: track.id, name: track.name, artist: track.artist, isPlaying: track.isPlaying };
+    currentTrack = { id: track.id, name: track.name, artist: track.artist, isPlaying: track.isPlaying, art: track.art };
+    notify();
     const token = cancelAnim();
 
     if (!logo) await logoReady; // first dissolve should start from the logo, not black
@@ -249,6 +267,7 @@ function togglePlayback() {
     const wasPlaying = currentTrack.isPlaying;
     currentTrack = { ...currentTrack, isPlaying: !wasPlaying };
     poller.expectPlaying(!wasPlaying);
+    notify();
     (wasPlaying ? poller.pausePlayback() : poller.resumePlayback())
         .catch(err => {
             log.error('Play/pause API error:', err.message);
@@ -256,9 +275,33 @@ function togglePlayback() {
         });
 }
 
+// Used by the skip keys: look for the new track now instead of at the next regular poll.
+// The second look covers the case where Spotify hadn't switched yet at the first one.
+module.exports = {
+    // Follow the player: fn(track | null, needsReconnect) now and on every change.
+    // Returns the function that stops following.
+    watch(fn) {
+        watchers.add(fn);
+        ensurePoller();
+        fn(currentTrack, needsReconnect);
+        return () => { if (watchers.delete(fn)) releasePoller(); };
+    },
+
+    // Same as tapping the Now Playing key: play/pause, or open Spotify
+    press() {
+        handlers.keyDown();
+        handlers.keyUp();
+    },
+
+    refreshSoon() {
+        poller?.pollSoon(150);
+        setTimeout(() => poller?.pollSoon(0), 500);
+    }
+};
+
 // ── Action ──────────────────────────────────────────────────────────────────────
 
-plugin.registerAction('com.hotspot.streamdock.demo.action1', new Actions({
+const handlers = new Actions({
     default: {},
 
     _willAppear({ context }) {
@@ -270,7 +313,7 @@ plugin.registerAction('com.hotspot.streamdock.demo.action1', new Actions({
             return;
         }
 
-        plugin.setImage(context, shownUri ?? SPOTIFY_LOGO);
+        plugin.setImage(context, needsReconnect ? RECONNECT_IMAGE : shownUri ?? SPOTIFY_LOGO);
         if (!source) logoReady.then(l => { if (!source && l) source = l; });
         ensurePoller();
     },
@@ -285,7 +328,7 @@ plugin.registerAction('com.hotspot.streamdock.demo.action1', new Actions({
     // The action happens on press (not release) so Spotify reacts ~100ms sooner;
     // the visual "click" completes on release.
     keyDown() {
-        if (!poller) return;
+        if (!poller || needsReconnect) return;
         const token = cancelAnim();
         if (currentTrack) {
             pressAction = 'toggle';
@@ -297,7 +340,7 @@ plugin.registerAction('com.hotspot.streamdock.demo.action1', new Actions({
     },
 
     keyUp() {
-        if (!poller) return;
+        if (!poller || needsReconnect) return;
         let action = pressAction;
         pressAction = null;
 
@@ -319,4 +362,5 @@ plugin.registerAction('com.hotspot.streamdock.demo.action1', new Actions({
 
     dialRotate(data) { log.info('dialRotate', data); },
     dialDown(data)   { log.info('dialDown', data); }
-}));
+});
+plugin.registerAction('com.hotspot.streamdock.demo.action1', handlers);

@@ -8,6 +8,16 @@
 //   - every send checks the socket is open;
 //   - sendToPropertyInspector takes an explicit action/context.
 
+// Logs are one file per day: drop the ones older than two weeks
+const LOG_KEEP_MS = 14 * 24 * 60 * 60 * 1000;
+try {
+    const fs = require('fs');
+    for (const name of fs.readdirSync('./log')) {
+        if (!/^\d{4}\.\d{1,2}\.\d{1,2}\.log(\.\d+)?$/.test(name)) continue;
+        if (Date.now() - fs.statSync('./log/' + name).mtimeMs > LOG_KEEP_MS) fs.unlinkSync('./log/' + name);
+    }
+} catch (_) { /* no log folder yet, or a file in use: try again next start */ }
+
 const now = new Date();
 const log = require('log4js').configure({
     appenders: {

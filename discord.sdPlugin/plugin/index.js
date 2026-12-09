@@ -18,7 +18,17 @@ const HOTKEYS = {
     'com.hotspot.streamdock.discordkeye.action1':   [F, wait(200), press('ctrl+shift+e'), wait(100), R]                        // hang up
 };
 
+// Optional per button (property inspector): don't touch the focus, just send a key combo that
+// Discord listens to globally. F13/F14 don't exist on the keyboard, so no other app reacts to them.
+// The user has to register them once under Discord → Settings → Keybinds.
+const BACKGROUND_HOTKEYS = {
+    'com.hotspot.streamdock.discordmute.action1':   [press('ctrl+shift+f13')],
+    'com.hotspot.streamdock.discorddeafen.action1': [press('ctrl+shift+f14')]
+};
+
 for (const [uuid, steps] of Object.entries(HOTKEYS)) {
+    const background = BACKGROUND_HOTKEYS[uuid];
+
     plugin.registerAction(uuid, new Actions({
         default: {},
 
@@ -26,9 +36,17 @@ for (const [uuid, steps] of Object.entries(HOTKEYS)) {
             keys.start().catch(err => log.error('worker start error:', err.message)); // warm up so the first press isn't slow
         },
 
-        async keyUp() {
+        // Checkbox in the property inspector
+        sendToPlugin({ context, payload }) {
+            if (!background || typeof payload?.background !== 'boolean') return;
+            this.data[context] = { ...this.data[context], background: payload.background };
+            plugin.setSettings(context, this.data[context]);
+        },
+
+        async keyUp({ context }) {
             try {
-                const result = await keys.run(PROCESS, steps);
+                const useBackground = background && this.data[context]?.background;
+                const result = await keys.run(PROCESS, useBackground ? background : steps);
                 if (result !== 'ok') log.info(`${uuid}: ${result}`);
             } catch (err) {
                 log.error('keys.run error:', err.message);

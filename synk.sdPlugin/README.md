@@ -53,6 +53,8 @@ npm run test:app    # a suíte ponta a ponta no app.exe real (Node 18.5), o mesm
 npm run build       # feche o Rise Mode Controller antes, senão EBUSY
 ```
 
+Ou rode `.\deploy.ps1 synk` na raiz do repositório, que fecha o app, compila, instala e reabre.
+
 `npm run test:engine` roda contra um `synk-engine.exe` real (áudio simulado, dados isolados em `%TEMP%`); aponte `SYNK_ENGINE_EXE` para o executável de desenvolvimento.
 
 | Sintoma | Causa provável |
@@ -113,6 +115,8 @@ npm test            # 69 tests: protocol, reconnection, errors, custom images, a
 npm run test:app    # the end-to-end suite on the real app.exe (Node 18.5), the same runtime as Rise Mode
 npm run build       # close Rise Mode Controller first, otherwise EBUSY
 ```
+
+Or run `.\deploy.ps1 synk` from the repository root: it closes the app, builds, installs and reopens it.
 
 `npm run test:engine` runs against a real `synk-engine.exe` (simulated audio, data isolated in `%TEMP%`); point `SYNK_ENGINE_EXE` at the development build.
 

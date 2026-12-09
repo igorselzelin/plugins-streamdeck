@@ -21,6 +21,57 @@
       "PropertyInspectorPath": "propertyInspector/nowplaying/index.html"
     },
     {
+      "Icon": "static/mosaic.png",
+      "Name": "Giant Cover",
+      "States": [
+        {
+          "Image": "static/mosaic.png"
+        }
+      ],
+      "Controllers": [
+        "Keypad",
+        "Information"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Tooltip": "Place on several keys: together they show the album cover. Press any to play/pause",
+      "UUID": "com.hotspot.streamdock.spotifymosaic.action1"
+    },
+    {
+      "Icon": "static/prev.png",
+      "Name": "Previous Track",
+      "States": [
+        {
+          "Image": "static/prev.png"
+        }
+      ],
+      "Controllers": [
+        "Keypad",
+        "Information"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "Tooltip": "Goes to the previous Spotify track",
+      "UUID": "com.hotspot.streamdock.spotifyprev.action1"
+    },
+    {
+      "Icon": "static/next.png",
+      "Name": "Next Track",
+      "States": [
+        {
+          "Image": "static/next.png"
+        }
+      ],
+      "Controllers": [
+        "Keypad",
+        "Information"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "Tooltip": "Skips to the next Spotify track",
+      "UUID": "com.hotspot.streamdock.spotifynext.action1"
+    },
+    {
       "Icon": "static/vol.png",
       "Name": "Volume / Mute",
       "States": [

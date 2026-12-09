@@ -14,20 +14,23 @@ async function setPlayerVolume(percent) {
     return clamped;
 }
 
-// Seeds localVolume from the API once, so repeated knob ticks don't each pay for a GET
-// round-trip (a raw GET-then-PUT per tick was too slow to keep up with fast spins and
-// raced with itself, silently dropping most of the turn).
+// Reads the volume from the API at the start of a knob gesture, so repeated ticks don't each
+// pay for a GET round-trip (a raw GET-then-PUT per tick was too slow to keep up with fast
+// spins and raced with itself, silently dropping most of the turn). After a pause the value
+// is read again: it may have been changed from inside Spotify.
+const GESTURE_MS = 3000;
+let lastUseAt = 0;
+
 async function ensureLocalVolume() {
-    if (localVolume !== null) return;
-    if (!volumeSeedPromise) {
-        volumeSeedPromise = getPlayerState(log).then(data => {
-            localVolume = data?.device?.volume_percent ?? 50;
-        }).catch(err => {
-            volumeSeedPromise = null; // let the next tick retry instead of failing forever
-            throw err;
-        });
+    if (localVolume === null || Date.now() - lastUseAt > GESTURE_MS) {
+        if (!volumeSeedPromise) {
+            volumeSeedPromise = getPlayerState(log)
+                .then(data => { localVolume = data?.device?.volume_percent ?? localVolume ?? 50; })
+                .finally(() => { volumeSeedPromise = null; });
+        }
+        await volumeSeedPromise;
     }
-    await volumeSeedPromise;
+    lastUseAt = Date.now();
 }
 
 async function changeVolumeBy(deltaPercent) {
