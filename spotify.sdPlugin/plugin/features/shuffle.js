@@ -28,7 +28,7 @@ async function syncState() {
         if (shuffle === null) return; // no active device — keep whatever is shown
         for (const ctx of contexts) plugin.setState(ctx, shuffle ? 1 : 0);
     } catch (err) {
-        log.error('syncState error:', err.message);
+        if (!err.authRevoked) log.error('syncState error:', err.message); // revoked: the poller already reports it
     }
 }
 

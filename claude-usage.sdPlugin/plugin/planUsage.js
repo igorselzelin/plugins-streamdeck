@@ -16,30 +16,22 @@ const os = require('os');
 // OAuth/keychain, which breaks subscription-based /usage lookups entirely.
 
 // Safety-net poll. Real-time updates come from watchActivity() below, which
-// triggers a refresh as soon as any Claude Code session writes to disk.
-const REFRESH_MS = 30_000;
+// triggers a refresh when any Claude Code session writes to disk. The usage
+// endpoint rate-limits eager clients (HTTP 429), so neither runs too often.
+const REFRESH_MS = 120_000;
 const TIMEOUT_MS = 15_000;
-const MIN_FETCH_GAP_MS = 4_000; // never hit the API more often than this
+const MIN_FETCH_GAP_MS = 30_000; // activity never triggers fetches closer than this
 const ACTIVITY_DEBOUNCE_MS = 1_500;
+// Data older than this is drawn as stale on the key instead of passing as current
+const STALE_MS = 10 * 60_000;
+// Waiting time after a 429: doubles on each consecutive one
+const BACKOFF_MIN_MS = 60_000;
+const BACKOFF_MAX_MS = 15 * 60_000;
+// `claude -p "/usage"` is only used to renew an expired login, at most this often
+const CLI_COOLDOWN_MS = 5 * 60_000;
 const API_URL = 'https://api.anthropic.com/api/oauth/usage';
 const CREDENTIALS_FILE = path.join(os.homedir(), '.claude', '.credentials.json');
 const PROJECTS_DIR = path.join(os.homedir(), '.claude', 'projects');
-
-// `claude -p "/usage"` shares its local session/config state with any other
-// claude process running under this same Windows account — including one
-// launched from inside WSL via interop (there's no separate WSL install;
-// `claude.exe` at ~/.local/bin is reached from WSL through the Windows PATH
-// mount, so it's the exact same binary and ~/.claude state). While another
-// session is actively mid-turn, this call can lose the race for that shared
-// state and silently fall back to printing a generic exit summary ("Total
-// cost: $0.0000 / Total duration...") instead of the real /usage report. A
-// few quick retries usually land in a gap between the other session's writes.
-const RETRY_ATTEMPTS = 5;
-const RETRY_DELAY_MS = 4000;
-
-function sleep(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
 
 // Last-known-good snapshot, persisted outside the plugin's own deployed
 // folder (so it survives redeploys and isn't touched by the ncc/autofile.js
@@ -163,19 +155,29 @@ function runUsageCommand() {
 
 // Same endpoint Claude Code itself uses for /usage: ~300ms, no process spawn,
 // no contention with other running sessions. The access token is read fresh
-// on each call because Claude Code rotates it; if it has expired (401) we fall
-// back to the CLI below, which refreshes it as a side effect.
+// on each call because Claude Code rotates it.
 async function fetchUsageFromApi() {
-    const creds = JSON.parse(fs.readFileSync(CREDENTIALS_FILE, 'utf8')).claudeAiOauth;
+    let accessToken;
+    try {
+        accessToken = JSON.parse(fs.readFileSync(CREDENTIALS_FILE, 'utf8')).claudeAiOauth.accessToken;
+    } catch (err) {
+        throw Object.assign(new Error('cannot read Claude credentials: ' + err.message), { needsLogin: true });
+    }
     const res = await fetch(API_URL, {
         headers: {
-            Authorization: `Bearer ${creds.accessToken}`,
+            Authorization: `Bearer ${accessToken}`,
             'anthropic-beta': 'oauth-2025-04-20',
             'User-Agent': 'claude-code/2.0.0'
         },
         signal: AbortSignal.timeout(TIMEOUT_MS)
     });
-    if (!res.ok) throw new Error(`usage API HTTP ${res.status}`);
+    if (!res.ok) {
+        throw Object.assign(new Error(`usage API HTTP ${res.status}`), {
+            status: res.status,
+            needsLogin: res.status === 401,
+            retryAfterMs: (Number(res.headers.get('retry-after')) || 0) * 1000
+        });
+    }
     const j = await res.json();
     if (!j.five_hour || !j.seven_day) throw new Error('usage API: unexpected shape');
     const entry = (e) => ({ pct: e.utilization / 100, resetsAt: e.resets_at ? new Date(e.resets_at) : null });
@@ -183,40 +185,71 @@ async function fetchUsageFromApi() {
 }
 
 let lastFetchAt = 0;
+let blockedUntil = 0;     // set after a 429
+let rateLimitStreak = 0;
+let lastCliAt = 0;
+let lastProblem = null;   // last failure logged, so a persisting one is logged once
 
-async function refresh(log) {
+function store(data, log) {
+    cache = { ...data, fetchedAt: Date.now() };
+    saveCacheToDisk(cache);
+    rateLimitStreak = 0;
+    if (lastProblem && log) log.info('planUsage: recovered');
+    lastProblem = null;
+}
+
+function report(log, message) {
+    if (message !== lastProblem && log) log.warn(`planUsage: ${message}`);
+    lastProblem = message;
+}
+
+function backOff(err, log) {
+    rateLimitStreak++;
+    const wait = Math.max(err.retryAfterMs || 0, Math.min(BACKOFF_MIN_MS * 2 ** (rateLimitStreak - 1), BACKOFF_MAX_MS));
+    blockedUntil = Date.now() + wait;
+    report(log, `rate limited, waiting ${Math.round(wait / 1000)}s`);
+}
+
+// Expired login: running the CLI renews the token as a side effect. Its printed
+// report is used when it parses (it doesn't always: while another session is
+// busy it may print an exit summary instead), otherwise the API is asked again.
+async function renewViaCli(log) {
+    lastCliAt = Date.now();
+    try {
+        const parsed = parseUsageText(await runUsageCommand());
+        if (parsed) return store(parsed, log);
+    } catch (err) {
+        report(log, `claude /usage failed: ${err.message}`);
+    }
+    try {
+        store(await fetchUsageFromApi(), log);
+    } catch (err) {
+        if (err.status === 429) backOff(err, log);
+        else report(log, `still failing after renewing the login: ${err.message}`);
+    }
+}
+
+async function fetchAndStore(log) {
+    lastFetchAt = Date.now();
+    try {
+        store(await fetchUsageFromApi(), log);
+    } catch (err) {
+        if (err.status === 429) backOff(err, log);
+        else if (err.needsLogin && Date.now() - lastCliAt >= CLI_COOLDOWN_MS) await renewViaCli(log);
+        else report(log, err.message);
+    }
+}
+
+// Never rejects. Does nothing while backing off from a 429.
+function refresh(log) {
     if (inflight) return inflight;
-    inflight = (async () => {
-        lastFetchAt = Date.now();
-        try {
-            cache = { ...(await fetchUsageFromApi()), fetchedAt: Date.now() };
-            saveCacheToDisk(cache);
-            inflight = null;
-            return;
-        } catch (err) {
-            if (log) log.warn(`planUsage: API fetch failed (${err.message}), falling back to CLI`);
-        }
-        let lastFailure = null;
-        for (let attempt = 1; attempt <= RETRY_ATTEMPTS; attempt++) {
-            try {
-                const text = await runUsageCommand();
-                const parsed = parseUsageText(text);
-                if (parsed) {
-                    cache = { ...parsed, fetchedAt: Date.now() };
-                    saveCacheToDisk(cache);
-                    lastFailure = null;
-                    break;
-                }
-                lastFailure = `could not parse /usage output: ${text.slice(0, 300)}`;
-            } catch (err) {
-                lastFailure = `refresh error: ${err.message}`;
-            }
-            if (attempt < RETRY_ATTEMPTS) await sleep(RETRY_DELAY_MS);
-        }
-        if (lastFailure && log) log.error(`planUsage: ${lastFailure} (after ${RETRY_ATTEMPTS} attempts)`);
-        inflight = null;
-    })();
+    if (Date.now() < blockedUntil) return Promise.resolve();
+    inflight = fetchAndStore(log).finally(() => { inflight = null; });
     return inflight;
+}
+
+function isStale(snapshot) {
+    return !snapshot || !snapshot.fetchedAt || Date.now() - snapshot.fetchedAt > STALE_MS;
 }
 
 function getSnapshot() {
@@ -263,4 +296,4 @@ function formatCountdown(date) {
     return `${minutes}m`;
 }
 
-module.exports = { refresh, getSnapshot, formatCountdown, watchActivity, REFRESH_MS };
+module.exports = { refresh, getSnapshot, isStale, formatCountdown, watchActivity, REFRESH_MS };

@@ -43,4 +43,5 @@ try {
     console.log('Build succeeded-------------');
 } catch (err) {
     console.error(`Copy error for "${PluginName}":`, err);
+    process.exitCode = 1; // let deploy.ps1 see the failure
 }

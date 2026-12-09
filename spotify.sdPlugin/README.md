@@ -11,12 +11,14 @@ Todos os controles do Spotify num plugin só (uma única categoria **Spotify** n
 | Action | Tipo | O que faz |
 |---|---|---|
 | **Now Playing** | Keypad | Mostra a capa do álbum em reprodução, com animações de toque a 30 fps e dissolve entre faixas. Clique alterna play/pause (ou abre o Spotify, se estiver fechado). Capa colorida = tocando; preto e branco reduzida = pausado |
-| **Volume / Mute** | Knob | Rotação ajusta o volume do Spotify em passos de 5%; pressionar alterna mute (o volume anterior é restaurado) |
+| **Previous Track** / **Next Track** | Keypad | Volta ou passa a música do Spotify (mesmo com outro app tocando mídia) e atualiza a capa do Now Playing na hora |
+| **Giant Cover** | Keypad | Coloque em várias teclas (no Vision 01, as 6, numa página própria) e juntas mostram a capa do álbum inteira (em bloco que não é quadrado, as sobras laterais são preenchidas com a capa desfocada), com transição entre faixas; preto e branco quando pausado. Apertar qualquer uma alterna play/pause. Nenhum pedaço da capa é escondido entre as teclas (`GAP` em `plugin/features/mosaic.js`, se preferir compensar o espaço entre elas) |
+| **Volume / Mute** | Knob | Rotação ajusta o volume do Spotify em passos de 5%, partindo do volume atual mesmo que ele tenha mudado no app; pressionar alterna mute (o volume anterior é restaurado) |
 | **Seek (±5s)** | Knob | Rotação avança/retrocede 5 segundos na faixa atual |
 | **Shuffle** | Keypad | Liga/desliga o modo aleatório. Ícone cinza = desligado, verde = ligado; resincroniza a cada 15 s |
 | **Queue** | Keypad | Traz o Spotify para a frente, envia **Alt+Shift+Q** e devolve o foco à janela anterior (substitui o antigo F19 do AutoHotkey). Se o Spotify estiver só na bandeja, nada acontece |
 
-Volume, seek, shuffle e play/pause usam a **Spotify Web API** (OAuth) e exigem conta **Premium**. Todas as actions compartilham o mesmo token de acesso.
+Voltar/passar música, volume, seek, shuffle e play/pause usam a **Spotify Web API** (OAuth) e exigem conta **Premium**. Todas as actions compartilham o mesmo token de acesso.
 
 ### Animações e atualização (Now Playing)
 
@@ -70,6 +72,17 @@ module.exports = {
 };
 ```
 
+### Tecla mostrando "Reconectar"
+
+O Spotify revogou a autorização do plugin. Com o `config.js` já preenchido, rode os comandos abaixo e clique em "Concordo" no navegador:
+
+```powershell
+cd spotify.sdPlugin\plugin
+node spotify_auth.js          # grava o novo token no config.js, sem mostrá-lo
+cd ..\..
+.\deploy.ps1 spotify          # o token vai embutido no build
+```
+
 ### Build e instalação
 
 O build compila o plugin num bundle único (via [`ncc`](https://github.com/vercel/ncc)) e o copia para `%APPDATA%\HotSpot\StreamDock\plugins\`.
@@ -88,6 +101,8 @@ tasklist | findstr /i "Rise"
 
 Ausência de retorno confirma que é seguro prosseguir.
 
+Ou rode `.\deploy.ps1 spotify` na raiz do repositório, que fecha o app, compila, instala e reabre.
+
 ### Nota técnica (knobs)
 
 O formato do payload do evento `dialRotate` não é documentado publicamente para este SDK, mas foi confirmado nos logs do dispositivo: `payload.ticks` com +1/-1 por clique (positivo = sentido horário). A implementação mantém alguns nomes de campo alternativos como fallback. Se volume ou seek não responderem como esperado à rotação, o payload bruto é registrado em `plugin/log/*.log` — ajuste `rotationSign()` em `plugin/features/volume.js` e `plugin/features/seek.js`.
@@ -105,12 +120,14 @@ All the Spotify controls in a single plugin (one **Spotify** category in the act
 | Action | Type | What it does |
 |---|---|---|
 | **Now Playing** | Keypad | Shows the current album art, with 30 fps touch animations and a dissolve between tracks. Click toggles play/pause (or launches Spotify if it is closed). Colored art = playing; reduced black-and-white art = paused |
-| **Volume / Mute** | Knob | Rotate to change Spotify's volume in 5% steps; press to toggle mute (the previous level is restored) |
+| **Previous Track** / **Next Track** | Keypad | Skips back or forward in Spotify (even while another app is playing media) and refreshes the Now Playing cover right away |
+| **Giant Cover** | Keypad | Place it on several keys (all 6 on the Vision 01, on their own page) and together they show the whole album cover (on a block that is not square, the leftover sides are filled with a blurred copy of it), with a transition between tracks; black and white when paused. Press any of them to play/pause. No part of the cover is hidden between keys (`GAP` in `plugin/features/mosaic.js`, if you prefer to compensate for the space between them) |
+| **Volume / Mute** | Knob | Rotate to change Spotify's volume in 5% steps, starting from the current level even if it was changed in the app; press to toggle mute (the previous level is restored) |
 | **Seek (±5s)** | Knob | Rotate to move ±5 seconds within the current track |
 | **Shuffle** | Keypad | Toggles shuffle. Gray icon = off, green = on; re-syncs every 15 s |
 | **Queue** | Keypad | Brings Spotify to the front, sends **Alt+Shift+Q**, and returns focus to the previous window (replaces the old AutoHotkey F19). If Spotify is only in the tray, nothing happens |
 
-Volume, seek, shuffle and play/pause use the **Spotify Web API** (OAuth) and require a **Premium** account. All actions share the same access token.
+Previous/next track, volume, seek, shuffle and play/pause use the **Spotify Web API** (OAuth) and require a **Premium** account. All actions share the same access token.
 
 ### Animations and updates (Now Playing)
 
@@ -164,6 +181,17 @@ module.exports = {
 };
 ```
 
+### Key showing "Reconectar" (reconnect)
+
+Spotify revoked the plugin's authorization. With `config.js` already filled in, run the commands below and approve in the browser:
+
+```powershell
+cd spotify.sdPlugin\plugin
+node spotify_auth.js          # writes the new token into config.js without printing it
+cd ..\..
+.\deploy.ps1 spotify          # the token is bundled into the build
+```
+
 ### Build and install
 
 The build compiles the plugin into a single bundle (via [`ncc`](https://github.com/vercel/ncc)) and copies it to `%APPDATA%\HotSpot\StreamDock\plugins\`.
@@ -181,6 +209,8 @@ tasklist | findstr /i "Rise"
 ```
 
 No output confirms it is safe to proceed.
+
+Or run `.\deploy.ps1 spotify` from the repository root: it closes the app, builds, installs and reopens it.
 
 ### Technical note (knobs)
 

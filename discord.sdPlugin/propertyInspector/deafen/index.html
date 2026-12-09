@@ -9,8 +9,9 @@
 <body>
     <div class="sdpi-wrapper" style="padding: 10px; font-family: sans-serif; font-size: 12px; color: #ccc;">
         <div class="sdpi-heading" style="font-weight: bold; margin-bottom: 6px;">Discord Deafen</div>
-        <p>No configuration needed. Pressing the button focuses Discord.exe, sends <b>Ctrl+Shift+D</b>, then returns to the window you were using.</p>
-        <p>If Discord is minimized to the tray (no visible window), nothing happens.</p>
+        <p>By default, pressing the button focuses Discord, sends <b>Ctrl+Shift+D</b>, then returns to the window you were using. If Discord is minimized to the tray, nothing happens.</p>
+        <label style="display: block; margin: 8px 0;"><input type="checkbox" id="background"> Don't bring Discord to the front</label>
+        <p>Needs one setup: in Discord, go to Settings → Keybinds → Add a Keybind, choose <b>Toggle Deafen</b>, click Record Keybind, then press this button on the device (it sends Ctrl+Shift+F14).</p>
     </div>
     <script src="../utils/common.js"></script>
     <script src="../utils/action.js"></script>

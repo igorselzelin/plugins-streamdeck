@@ -46,7 +46,12 @@ async function refreshAccessToken() {
         'Authorization': `Basic ${creds}`
     });
     const json = JSON.parse(res.body.toString());
-    if (!json.access_token) throw new Error('Invalid token: ' + res.body.toString());
+    if (!json.access_token) {
+        const err = new Error('Invalid token: ' + res.body.toString());
+        // Revoked or expired authorization: retrying can't fix it, the user has to log in again
+        err.authRevoked = json.error === 'invalid_grant';
+        throw err;
+    }
     return json.access_token;
 }
 
@@ -55,16 +60,24 @@ async function refreshAccessToken() {
 let accessToken = null;
 let tokenExpiry = 0;
 let tokenInflight = null;
+let revoked = null;             // { error, until } — don't hammer the token endpoint meanwhile
+const REVOKED_RETRY_MS = 60000;
 
 async function getAccessToken(log) {
     if (Date.now() < tokenExpiry - 30000) return accessToken;
+    if (revoked && Date.now() < revoked.until) throw revoked.error;
     if (!tokenInflight) {
         tokenInflight = refreshAccessToken()
             .then(token => {
                 accessToken = token;
                 tokenExpiry = Date.now() + 3500 * 1000;
+                revoked = null;
                 if (log) log.info('Spotify token refreshed');
                 return token;
+            })
+            .catch(error => {
+                if (error.authRevoked) revoked = { error, until: Date.now() + REVOKED_RETRY_MS };
+                throw error;
             })
             .finally(() => { tokenInflight = null; });
     }
@@ -96,9 +109,10 @@ async function getQueue(log) {
     return JSON.parse(res.body.toString());
 }
 
-// PUT to a /me/player/* endpoint; Spotify answers 204 — or, lately, 200 — on success
-async function playerCommand(path, label, log) {
-    const res = await httpsRequest('PUT', `https://api.spotify.com/v1/me/player/${path}`, null, await authHeaders(log));
+// Command on a /me/player/* endpoint (PUT, or POST for skipping tracks); Spotify answers
+// 204 — or, lately, 200 — on success
+async function playerCommand(path, label, log, method = 'PUT') {
+    const res = await httpsRequest(method, `https://api.spotify.com/v1/me/player/${path}`, null, await authHeaders(log));
     if (res.status < 200 || res.status >= 300) throw new Error(`${label} failed: ${res.status}`);
 }
 

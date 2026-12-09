@@ -64,12 +64,22 @@ function setPixel(img, idx, color) {
     img.bitmap.data[idx + 3] = 0xff;
 }
 
-async function drawCenteredText(img, text) {
+async function drawCenteredText(img, text, opacity = 1) {
     if (!text) return;
     const font = await loadFont();
     const width = Jimp.measureText(font, text);
     const height = Jimp.measureTextHeight(font, text, width);
-    img.print(font, (SIZE - width) / 2, (SIZE - height) / 2, text);
+    const layer = opacity < 1 ? new Jimp(SIZE, SIZE, 0x00000000) : img;
+    layer.print(font, (SIZE - width) / 2, (SIZE - height) / 2, text);
+    if (layer !== img) img.composite(layer.opacity(opacity), 0, 0);
+}
+
+// Amber dot in the top-right corner: "this number is not being updated"
+const STALE_DOT = { x: SIZE - 15, y: 15, r: 8, color: 0xff9f0aff };
+function drawStaleDot(img) {
+    img.scan(0, 0, SIZE, SIZE, function (x, y, idx) {
+        if ((x - STALE_DOT.x) ** 2 + (y - STALE_DOT.y) ** 2 <= STALE_DOT.r ** 2) setPixel(this, idx, STALE_DOT.color);
+    });
 }
 
 // Flat solid-color background with centered text — idle/loading states.
@@ -80,10 +90,10 @@ async function renderFlat(background, text) {
 }
 
 // Donut progress ring, colored green/yellow/red by how full it is, with the
-// value baked into the empty center as text.
-async function renderRing(fraction, background = 0x1c1c1eff, text) {
+// value baked into the empty center as text. `stale` greys it out and adds the dot.
+async function renderRing(fraction, background = 0x1c1c1eff, text, stale = false) {
     const img = new Jimp(SIZE, SIZE, background);
-    const activeColor = ringColor(fraction);
+    const activeColor = stale ? 0x6e6e73ff : ringColor(fraction);
     img.scan(0, 0, SIZE, SIZE, function (x, y, idx) {
         const dx = x - CENTER;
         const dy = y - CENTER;
@@ -94,7 +104,8 @@ async function renderRing(fraction, background = 0x1c1c1eff, text) {
         const t = angle / 360;
         setPixel(this, idx, t <= fraction ? activeColor : TRACK_COLOR);
     });
-    await drawCenteredText(img, text);
+    await drawCenteredText(img, text, stale ? 0.45 : 1);
+    if (stale) drawStaleDot(img);
     return (await img.getBase64Async(Jimp.MIME_JPEG)).replace('data:image/jpeg;base64,', '');
 }
 

@@ -1,0 +1,86 @@
+{
+  "Actions": [
+    {
+      "Icon": "static/gpu.png",
+      "Name": "GPU Usage",
+      "States": [{ "Image": "static/gpu.png" }],
+      "Controllers": ["Keypad", "Information"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Tooltip": "GPU load. Press to open Task Manager",
+      "UUID": "com.hotspot.streamdock.pcgpu.action1"
+    },
+    {
+      "Icon": "static/gputemp.png",
+      "Name": "GPU Temperature",
+      "States": [{ "Image": "static/gputemp.png" }],
+      "Controllers": ["Keypad", "Information"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Tooltip": "GPU temperature. Press to open Task Manager",
+      "UUID": "com.hotspot.streamdock.pcgputemp.action1"
+    },
+    {
+      "Icon": "static/cpu.png",
+      "Name": "CPU Usage",
+      "States": [{ "Image": "static/cpu.png" }],
+      "Controllers": ["Keypad", "Information"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Tooltip": "CPU load. Press to open Task Manager",
+      "UUID": "com.hotspot.streamdock.pccpu.action1"
+    },
+    {
+      "Icon": "static/ram.png",
+      "Name": "RAM Usage",
+      "States": [{ "Image": "static/ram.png" }],
+      "Controllers": ["Keypad", "Information"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Tooltip": "Memory in use. Press to open Task Manager",
+      "UUID": "com.hotspot.streamdock.pcram.action1"
+    },
+    {
+      "Icon": "static/gmode.png",
+      "Name": "G-Mode (Boost)",
+      "States": [{ "Image": "static/gmode.png" }],
+      "Controllers": ["Keypad", "Information"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "Tooltip": "Turns Dell G-Mode on and off. Needs install-gmode.ps1",
+      "UUID": "com.hotspot.streamdock.pcgmode.action1"
+    },
+    {
+      "Icon": "static/cputemp.png",
+      "Name": "CPU Temperature",
+      "States": [{ "Image": "static/cputemp.png" }],
+      "Controllers": ["Keypad", "Information"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Tooltip": "CPU temperature; press to show fan speed. Needs install-gmode.ps1",
+      "UUID": "com.hotspot.streamdock.pccputemp.action1"
+    },
+    {
+      "Icon": "static/visualizer.png",
+      "Name": "Audio Visualizer",
+      "States": [{ "Image": "static/visualizer.png" }],
+      "Controllers": ["Keypad", "Information"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Tooltip": "Place on several keys: bars that follow the PC's sound. Press to change colors",
+      "UUID": "com.hotspot.streamdock.pcvisualizer.action1"
+    }
+  ],
+  "SDKVersion": 1,
+  "Author": "Igor",
+  "Name": "PC",
+  "Icon": "static/pc.png",
+  "CodePath": "plugin/app.exe",
+  "Description": "PC monitor, Dell G-Mode and audio visualizer",
+  "Category": "PC",
+  "CategoryIcon": "static/pc.png",
+  "Version": "1.0.0",
+  "URL": "",
+  "OS": [{ "Platform": "windows", "MinimumVersion": "10" }],
+  "Software": { "MinimumVersion": "2.9" }
+}

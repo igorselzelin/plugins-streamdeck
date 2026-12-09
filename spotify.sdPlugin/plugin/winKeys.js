@@ -9,10 +9,11 @@ const { spawn } = require('child_process');
 // Steps (run in order against the target process's main window):
 //   { op: 'focus' }                 bring the target window to the foreground
 //   { op: 'sleep', ms }             wait
-//   { op: 'keys', keys: 'ctrl+shift+m' }   modifiers (ctrl/shift/alt) + one key (letter, enter)
+//   { op: 'keys', keys: 'ctrl+shift+m' }   modifiers (ctrl/shift/alt) + one key (letter, enter, f1-f24)
 //   { op: 'restore' }               re-focus the window that was active before
-// If the target has no visible window (e.g. minimized to tray) nothing runs,
-// same as the AHK `if WinExist(...)` guard.
+// With a 'focus' step, a target with no visible window (e.g. minimized to tray) makes
+// nothing run, same as the AHK `if WinExist(...)` guard. Without one the keys are
+// sent as they are (for the app's global hotkeys), as long as its process is running.
 
 const WORKER_SCRIPT = `
 $ErrorActionPreference = 'Stop'
@@ -29,6 +30,7 @@ public class W {
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
     [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool f);
     [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte sc, uint fl, UIntPtr ex);
+    [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint mapType);
     [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
 }
 "@
@@ -54,6 +56,7 @@ function Get-Vk([string]$name) {
         'enter' { return 0x0D }
         default {
             if ($name.Length -eq 1) { return [int][char]$name.ToUpper() }
+            if ($name -match '^f([1-9]|1[0-9]|2[0-4])$') { return 0x6F + [int]$Matches[1] }
             throw "unknown key '$name'"
         }
     }
@@ -61,9 +64,9 @@ function Get-Vk([string]$name) {
 
 function Send-Keys([string]$combo) {
     $vks = @($combo.ToLower().Split('+') | ForEach-Object { Get-Vk $_ })
-    foreach ($vk in $vks) { [W]::keybd_event([byte]$vk, 0, 0, [UIntPtr]::Zero) }
+    foreach ($vk in $vks) { [W]::keybd_event([byte]$vk, [byte][W]::MapVirtualKey($vk, 0), 0, [UIntPtr]::Zero) }
     [array]::Reverse($vks)
-    foreach ($vk in $vks) { [W]::keybd_event([byte]$vk, 0, 2, [UIntPtr]::Zero) }
+    foreach ($vk in $vks) { [W]::keybd_event([byte]$vk, [byte][W]::MapVirtualKey($vk, 0), 2, [UIntPtr]::Zero) }
 }
 
 Write-Output 'ready'
@@ -71,13 +74,14 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     $result = 'ok'
     try {
         $cmd = $line | ConvertFrom-Json
-        $target = Get-Process -Name $cmd.proc -ErrorAction SilentlyContinue |
-            Where-Object { $_.MainWindowHandle -ne 0 } |
+        $procs = @(Get-Process -Name $cmd.proc -ErrorAction SilentlyContinue)
+        $needsWindow = @($cmd.steps | Where-Object { $_.op -eq 'focus' }).Count -gt 0
+        $target = $procs | Where-Object { $_.MainWindowHandle -ne 0 } |
             Select-Object -First 1 -ExpandProperty MainWindowHandle
-        if (-not $target) {
+        if ($procs.Count -eq 0 -or ($needsWindow -and -not $target)) {
             $result = 'skip'
         } else {
-            $target = [IntPtr]$target
+            $target = [IntPtr]$(if ($target) { $target } else { 0 })
             $prev = [W]::GetForegroundWindow()
             foreach ($s in $cmd.steps) {
                 switch ($s.op) {
@@ -139,7 +143,7 @@ class WinKeys {
         }
     }
 
-    // Resolves with 'ok', 'skip' (target has no visible window) or an error string.
+    // Resolves with 'ok', 'skip' (target not running, or no window to focus) or an error string.
     async run(proc, steps) {
         await this.start();
         const id = this.nextId++;
