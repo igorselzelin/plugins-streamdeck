@@ -4,9 +4,11 @@ const { SIZE, decodeToRaster } = require('./raster');
 // Poll cadence. A fixed 3s interval meant a new track could take up to 3s (plus a
 // full-size cover download) to show up; now the loop polls faster while playing and
 // also wakes up right when the current track is predicted to end.
-const PLAYING_MS = 1000;
-const PAUSED_MS = 1500;
-const NO_DEVICE_MS = 2500;
+// Spotify caps requests per app and answered 429 for ~23 min once, so the loop stays
+// gentle; the wake-up at the predicted end of the track keeps track changes quick.
+const PLAYING_MS = 2000;
+const PAUSED_MS = 3000;
+const NO_DEVICE_MS = 5000;
 const ERROR_MS = 3000;
 const REVOKED_MS = 60000;        // authorization revoked: only the user can fix it
 const TRACK_END_SLACK_MS = 150;  // poll this long after the predicted end of the track
@@ -156,7 +158,8 @@ class SpotifyPoller {
                 next = PAUSED_MS;
             }
         } catch (err) {
-            this.log.error('SpotifyPoller error:', err.message);
+            // While rate limited the API layer already logged it once; don't repeat it per poll
+            if (!err.rateLimited) this.log.error('SpotifyPoller error:', err.message);
             if (err.retryAfterMs) next = Math.max(next, err.retryAfterMs);
             if (err.authRevoked) {
                 next = REVOKED_MS;

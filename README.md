@@ -14,7 +14,7 @@ Cada serviço é um único plugin com várias actions, então aparece como uma s
 
 | Plugin | Actions |
 |---|---|
-| [`spotify.sdPlugin`](spotify.sdPlugin/README.md) | **Now Playing** (capa do álbum com animações de toque a 30 fps, dissolve entre faixas e atualização em ~1 s; mostra **Reconectar** se o Spotify revogar a autorização), **Previous Track** / **Next Track**, **Giant Cover** (a capa inteira distribuída por várias teclas), **Volume / Mute** (knob), **Seek ±5s** (knob), **Shuffle** (ícone verde quando ativo) e **Queue** (atalho Alt+Shift+Q) |
+| [`spotify.sdPlugin`](spotify.sdPlugin/README.md) | **Now Playing** (capa do álbum com animações de toque a 30 fps, dissolve entre faixas e atualização em ~2 s; mostra **Reconectar** se o Spotify revogar a autorização), **Previous Track** / **Next Track**, **Giant Cover** (a capa inteira distribuída por várias teclas), **Volume / Mute** (knob), **Seek ±5s** (knob), **Shuffle** (ícone verde quando ativo) e **Queue** (atalho Alt+Shift+Q) |
 | [`discord.sdPlugin`](discord.sdPlugin/README.md) | **Mute**, **Deafen**, **Camera** e **Hang Up** — traz o Discord para a frente, envia o atalho e devolve o foco à janela anterior. **Mute** e **Deafen** têm a opção de funcionar sem trazer o Discord para a frente |
 | [`claude-usage.sdPlugin`](claude-usage.sdPlugin/README.md) | **Claude Session (5h)** e **Claude Weekly**: anel de progresso do uso real do plano Pro/Max, atualizado em tempo real; clique alterna entre % usado e tempo até o reset. Número desatualizado fica cinza com um ponto laranja |
 | [`clawd.sdPlugin`](clawd.sdPlugin/manifest.json) | Clawd, o mascote pixelado do Claude Code: anda entre os botões onde for colocado e reage ao estado do Claude Code (ocioso, trabalhando etc.); clique para cumprimentá-lo |
@@ -116,7 +116,7 @@ Each service is a single plugin with several actions, so it shows up as one cate
 
 | Plugin | Actions |
 |---|---|
-| [`spotify.sdPlugin`](spotify.sdPlugin/README.md) | **Now Playing** (album art with 30 fps touch animations, a dissolve between tracks and ~1 s updates; shows **Reconectar** if Spotify revokes the authorization), **Previous Track** / **Next Track**, **Giant Cover** (the whole cover spread over several keys), **Volume / Mute** (knob), **Seek ±5s** (knob), **Shuffle** (green icon when on) and **Queue** (Alt+Shift+Q hotkey) |
+| [`spotify.sdPlugin`](spotify.sdPlugin/README.md) | **Now Playing** (album art with 30 fps touch animations, a dissolve between tracks and ~2 s updates; shows **Reconectar** if Spotify revokes the authorization), **Previous Track** / **Next Track**, **Giant Cover** (the whole cover spread over several keys), **Volume / Mute** (knob), **Seek ±5s** (knob), **Shuffle** (green icon when on) and **Queue** (Alt+Shift+Q hotkey) |
 | [`discord.sdPlugin`](discord.sdPlugin/README.md) | **Mute**, **Deafen**, **Camera** and **Hang Up** — brings Discord to the front, sends the hotkey, and returns focus to the previous window. **Mute** and **Deafen** can optionally work without bringing Discord to the front |
 | [`claude-usage.sdPlugin`](claude-usage.sdPlugin/README.md) | **Claude Session (5h)** and **Claude Weekly**: progress ring for real Pro/Max plan usage, updated in real time; click toggles between % used and time until reset. Stale numbers turn grey with an orange dot |
 | [`clawd.sdPlugin`](clawd.sdPlugin/manifest.json) | Clawd, the pixel-art Claude Code mascot: walks across whichever buttons he is placed on and reacts to Claude Code's state (idle, working, etc.); click to say hi |

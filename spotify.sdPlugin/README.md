@@ -25,8 +25,8 @@ Voltar/passar música, volume, seek, shuffle e play/pause usam a **Spotify Web A
 - **Toque:** ao apertar, a capa afunda e escurece e o comando já é enviado (o Spotify reage ~100 ms antes); ao soltar, ela volta com efeito de mola, uma onda (verde = play, branca = pause) e um ▶/❚❚ que aparece e some.
 - **Troca de faixa:** a capa atual se dissolve na nova em 340 ms, sem passar por preto.
 - **30 fps:** cada quadro é desenhado direto em buffers RGBA e codificado com `jpeg-js` (`plugin/raster.js`, ~7 KB por quadro). As animações são baseadas em tempo: se um quadro atrasa, o próximo pula adiante em vez de esticar a animação.
-- **Atualização rápida:** o estado é consultado a cada 1 s tocando (1,5 s pausado, 2,5 s sem dispositivo) e também logo depois do fim previsto da faixa. A capa da próxima faixa da fila é baixada 20 s antes do fim, na versão de 300 px, e as últimas capas ficam em cache.
-- **Robustez:** conexões HTTPS reaproveitadas (keep-alive), timeout de 6 s por requisição, respeito ao `Retry-After` em 429 e erros 5xx não são mais mostrados como "Spotify fechado".
+- **Atualização rápida:** o estado é consultado a cada 2 s tocando (3 s pausado, 5 s sem dispositivo) e também logo depois do fim previsto da faixa. A capa da próxima faixa da fila é baixada 20 s antes do fim, na versão de 300 px, e as últimas capas ficam em cache.
+- **Robustez:** conexões HTTPS reaproveitadas (keep-alive), timeout de 6 s por requisição, num 429 (cota de pedidos estourada) todas as actions param de chamar a API até o prazo do `Retry-After`, que pode passar de 20 min, e erros 5xx não são mais mostrados como "Spotify fechado".
 
 ### Requisitos
 
@@ -134,8 +134,8 @@ Previous/next track, volume, seek, shuffle and play/pause use the **Spotify Web 
 - **Touch:** on press the cover sinks and darkens and the command is already sent (Spotify reacts ~100 ms sooner); on release it springs back, with a ripple (green = play, white = pause) and a ▶/❚❚ glyph that pops and fades.
 - **Track change:** the current cover dissolves into the new one in 340 ms, never through black.
 - **30 fps:** every frame is drawn straight on RGBA buffers and encoded with `jpeg-js` (`plugin/raster.js`, ~7 KB per frame). Animations are time-based: if a frame is late, the next one skips ahead instead of stretching the animation.
-- **Fast updates:** the player state is polled every 1 s while playing (1.5 s paused, 2.5 s with no device) and right after the predicted end of the track. The next queued track's cover is downloaded 20 s before the end, in its 300 px size, and the last covers are cached.
-- **Robustness:** reused HTTPS connections (keep-alive), a 6 s timeout per request, `Retry-After` honored on 429, and 5xx errors are no longer shown as "Spotify closed".
+- **Fast updates:** the player state is polled every 2 s while playing (3 s paused, 5 s with no device) and right after the predicted end of the track. The next queued track's cover is downloaded 20 s before the end, in its 300 px size, and the last covers are cached.
+- **Robustness:** reused HTTPS connections (keep-alive), a 6 s timeout per request, on a 429 (request quota exceeded) every action stops calling the API until `Retry-After` expires, which can exceed 20 min, and 5xx errors are no longer shown as "Spotify closed".
 
 ### Requirements
 
